@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anonim İtiraf Sitesi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Gloomy Dark - Siyah, Gri, Koyu Kırmızı -->
+    <!-- Application Structure Plan: Tek sayfalık bir "feed" yapısı tasarlandı. Üstte öne çıkan itiraf, altında kategori filtreleri ve ana içerik akışı yer alıyor. Bu yapı, kullanıcıların doğrudan içeriğe odaklanmasını ve temel etkileşimleri (filtreleme, oylama) kolayca gerçekleştirmesini sağlar. Proje planının minimalist hedefine uygun olarak karmaşık gezinme elemanlarından kaçınıldı. -->
+    <!-- Visualization & Content Choices: Proje metin odaklı olduğundan geleneksel veri görselleştirmesi (grafikler) kullanılmadı. Bunun yerine, içerik organizasyonu ve etkileşim ön planda tutuldu. Rapor Bilgisi: Kategori Filtreleme -> Amaç: Organize Etmek -> Sunum Yöntemi: Etkileşimli Butonlar -> Etkileşim: Tıklandığında JS ile feed'i yeniden render eder -> Gerekçe: Kullanıcıların ilgilendikleri içeriğe hızla ulaşmasını sağlar. Rapor Bilgisi: Oylama -> Amaç: Bilgilendirmek/Etkileşim -> Sunum Yöntemi: Her kartta sayısal gösterge ve +/- butonları -> Etkileşim: Tıklandığında JS ile veri güncellenir ve arayüzde anında yansıtılır -> Gerekçe: Anlık geri bildirim sağlayarak kullanıcı katılımını artırır. Chart.js/Plotly kullanılmadı çünkü uygun veri yok. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #121212;
+            background-image: linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.8)), url('https://i.hizliresim.com/gse4mht.gif');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+        .card-category-ask { border-left: 4px solid #8B0000; }
+        .card-category-aile { border-left: 4px solid #4B0082; }
+        .card-category-suc { border-left: 4px solid #4A5568; }
+        .card-category-karanlik { border-left: 4px solid #2D3748; }
+        .category-tag-ask { background-color: #8B0000; }
+        .category-tag-aile { background-color: #4B0082; }
+        .category-tag-suc { background-color: #4A5568; }
+        .category-tag-karanlik { background-color: #2D3748; }
+        .highlight {
+            box-shadow: 0 0 15px 5px rgba(220, 38, 38, 0.6);
+            transition: box-shadow 0.3s ease-in-out;
+        }
+        .vote-btn:not([disabled]):hover {
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body class="text-gray-300">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-4xl">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-gray-100 drop-shadow-lg">Gölge Fısıltıları</h1>
+            <p class="text-gray-400 mt-2">Kimliğinin ardına saklan ve içini dök.</p>
+        </header>
+
+        <section id="new-confession-section" class="bg-gray-900/50 backdrop-blur-sm p-6 rounded-lg shadow-lg mb-8">
+            <h2 class="text-2xl font-bold text-gray-100 mb-4 text-center">Yeni Bir İtiraf Bırak</h2>
+            <div id="submission-message" class="hidden text-green-400 p-3 rounded-md mb-4 bg-gray-800 text-center transition-all duration-300">İtirafın başarıyla gönderildi! Teşekkürler.</div>
+            <form id="new-confession-form">
+                <div class="mb-4">
+                    <textarea id="itiraf-metni-input" class="w-full h-32 bg-gray-700 text-white p-3 rounded-lg border border-gray-600 focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="İtirafını buraya yaz..." required></textarea>
+                </div>
+                <div class="mb-4">
+                    <select id="kategori-secim" class="w-full bg-gray-700 text-white p-3 rounded-lg border border-gray-600 focus:outline-none focus:ring-2 focus:ring-red-500" required>
+                        <option value="" disabled selected>Kategori Seç</option>
+                        <option value="Aşk / İlişki">Aşk / İlişki</option>
+                        <option value="Aile / Çocukluk">Aile / Çocukluk</option>
+                        <option value="Suç / Pişmanlık">Suç / Pişmanlık</option>
+                        <option value="Karanlık Düşünceler">Karanlık Düşünceler</option>
+                    </select>
+                </div>
+                 <div class="flex items-center justify-between">
+                    <input type="text" id="kullanici-adi-input" class="w-1/2 bg-gray-700 text-white p-3 rounded-lg border border-gray-600 focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="Kullanıcı Adı (Opsiyonel)">
+                    <button type="submit" id="itiraf-gonder-btn" class="bg-red-800 text-white font-bold py-3 px-6 rounded-lg hover:bg-red-700 transition-colors">Gönder</button>
+                </div>
+            </form>
+        </section>
+
+        <nav class="bg-gray-900/50 backdrop-blur-sm p-4 rounded-lg mb-8 sticky top-4 z-10">
+            <div class="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-4">
+                <p class="font-bold text-lg">Kategoriler:</p>
+                <div class="flex flex-wrap justify-center gap-2">
+                    <button data-category="all" class="filter-btn bg-red-800 text-white px-4 py-2 rounded-md hover:bg-red-700 transition-colors">Tümü</button>
+                    <button data-category="Aşk / İlişki" class="filter-btn bg-gray-700 text-white px-4 py-2 rounded-md hover:bg-gray-600 transition-colors">Aşk / İlişki</button>
+                    <button data-category="Aile / Çocukluk" class="filter-btn bg-gray-700 text-white px-4 py-2 rounded-md hover:bg-gray-600 transition-colors">Aile / Çocukluk</button>
+                    <button data-category="Suç / Pişmanlık" class="filter-btn bg-gray-700 text-white px-4 py-2 rounded-md hover:bg-gray-600 transition-colors">Suç / Pişmanlık</button>
+                    <button data-category="Karanlık Düşünceler" class="filter-btn bg-gray-700 text-white px-4 py-2 rounded-md hover:bg-gray-600 transition-colors">Karanlık Düşünceler</button>
+                </div>
+                 <button id="random-confession-btn" class="w-full sm:w-auto bg-gray-200 text-black px-4 py-2 rounded-md hover:bg-white transition-colors font-semibold">Rastgele İtiraf</button>
+            </div>
+        </nav>
+
+        <section id="top-confession-section" class="mb-10">
+            <h2 class="text-2xl font-bold text-red-500 mb-4 text-center">Günün Zirvesi</h2>
+            <div id="top-confession-container"></div>
+        </section>
+
+        <div class="relative flex items-center py-5">
+            <div class="flex-grow border-t border-gray-700"></div>
+            <span class="flex-shrink mx-4 text-gray-400">TÜM İTİRAFLAR</span>
+            <div class="flex-grow border-t border-gray-700"></div>
+        </div>
+
+        <main id="confessions-container" class="space-y-6">
+        </main>
+
+    </div>
+
+    <script>
+        const confessionsData = [];
+
+        let currentFilter = 'all';
+
+        const confessionsContainer = document.getElementById('confessions-container');
+        const topConfessionContainer = document.getElementById('top-confession-container');
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        const randomBtn = document.getElementById('random-confession-btn');
+        const newConfessionForm = document.getElementById('new-confession-form');
+        const itirafMetniInput = document.getElementById('itiraf-metni-input');
+        const kategoriSecim = document.getElementById('kategori-secim');
+        const kullaniciAdiInput = document.getElementById('kullanici-adi-input');
+        const submissionMessage = document.getElementById('submission-message');
+
+        const categoryClasses = {
+            'Aşk / İlişki': { card: 'card-category-ask', tag: 'category-tag-ask' },
+            'Aile / Çocukluk': { card: 'card-category-aile', tag: 'category-tag-aile' },
+            'Suç / Pişmanlık': { card: 'card-category-suc', tag: 'category-tag-suc' },
+            'Karanlık Düşünceler': { card: 'card-category-karanlik', tag: 'category-tag-karanlik' },
+        };
+
+        function getVotedConfessions() {
+            return JSON.parse(localStorage.getItem('votedConfessions') || '[]');
+        }
+
+        function setVotedConfessions(votedConfessions) {
+            localStorage.setItem('votedConfessions', JSON.stringify(votedConfessions));
+        }
+
+        function createConfessionCard(confession, isTopConfession = false) {
+            const classes = categoryClasses[confession.category] || { card: 'border-gray-600', tag: 'bg-gray-600' };
+            const votedConfessions = getVotedConfessions();
+            const hasVoted = votedConfessions.includes(confession.id);
+            const disableAttr = hasVoted ? 'disabled' : '';
+            const opacityClass = hasVoted ? 'opacity-50 pointer-events-none' : '';
+
+            const commentsHtml = confession.comments.map(comment => `
+                <div class="border-t border-gray-700 pt-2 mt-2">
+                    <p class="text-sm text-gray-400 font-bold">${comment.user}:</p>
+                    <p class="text-sm text-gray-400">${comment.text}</p>
+                </div>
+            `).join('');
+
+            return `
+                <div id="confession-${confession.id}" class="confession-card bg-gray-800/70 backdrop-blur-sm p-6 rounded-lg shadow-lg transition-shadow duration-300 ${classes.card}">
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="text-xs font-bold text-white px-3 py-1 rounded-full ${classes.tag}">${confession.category}</span>
+                    </div>
+                    <p class="text-gray-400 text-sm mb-2">Gönderen: ${confession.author || 'Anonim'}</p>
+                    <p class="text-gray-300 mb-4 text-lg">${confession.text}</p>
+                    <div class="flex justify-between items-center text-sm">
+                        <div class="flex items-center space-x-4">
+                            <button class="vote-btn p-1 ${opacityClass}" data-id="${confession.id}" data-action="upvote" ${disableAttr}>
+                                <span class="text-green-500 text-2xl font-bold hover:text-green-400 transition-colors">&#43;</span>
+                            </button>
+                            <span class="font-bold text-xl text-white" data-id="${confession.id}-score">${confession.upvotes}</span>
+                            <button class="vote-btn p-1 ${opacityClass}" data-id="${confession.id}" data-action="downvote" ${disableAttr}>
+                                <span class="text-red-500 text-2xl font-bold hover:text-red-400 transition-colors">&ndash;</span>
+                            </button>
+                            <span class="text-red-500 text-sm font-bold">${confession.downvotes}</span>
+                        </div>
+                        <button class="toggle-comments-btn text-gray-400 hover:text-white" data-id="${confession.id}">Yorumlar (${confession.comments.length})</button>
+                    </div>
+                    <div id="comments-${confession.id}" class="hidden mt-4 space-y-2">
+                        ${commentsHtml}
+                        <div class="pt-2 mt-2">
+                            <input type="text" placeholder="Kullanıcı Adınız (Opsiyonel)" id="kullanici-adi-yorum-${confession.id}" class="w-full bg-gray-700 text-white p-2 rounded-md border border-gray-600 focus:outline-none focus:ring-2 focus:ring-red-500 mb-2">
+                            <input type="text" placeholder="Yorumunuzu buraya yazın..." id="yorum-metni-${confession.id}" class="w-full bg-gray-700 text-white p-2 rounded-md border border-gray-600 focus:outline-none focus:ring-2 focus:ring-red-500">
+                            <button class="add-comment-btn mt-2 bg-red-800 text-white px-3 py-1 rounded-md text-sm hover:bg-red-700" data-id="${confession.id}">Gönder</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderConfessions() {
+            const filteredConfessions = currentFilter === 'all'
+                ? confessionsData
+                : confessionsData.filter(c => c.category === currentFilter);
+            
+            confessionsContainer.innerHTML = filteredConfessions
+                .sort((a, b) => (b.upvotes - b.downvotes) - (a.upvotes - a.downvotes))
+                .map(c => createConfessionCard(c))
+                .join('');
+        }
+
+        function renderTopConfession() {
+            const topConfession = confessionsData.reduce((max, c) => (c.upvotes - c.downvotes) > (max.upvotes - max.downvotes) ? c : max, confessionsData[0]);
+            if(topConfession) {
+                topConfessionContainer.innerHTML = createConfessionCard(topConfession, true);
+            } else {
+                topConfessionContainer.innerHTML = '<p class="text-center text-gray-500">Henüz itiraf yok. İlk itirafı siz gönderin!</p>';
+            }
+        }
+
+        function handleVote(id, action) {
+            const voted = getVotedConfessions();
+            if (voted.includes(id)) {
+                return;
+            }
+
+            const confession = confessionsData.find(c => c.id === id);
+            if (!confession) return;
+
+            if (action === 'upvote') {
+                confession.upvotes++;
+            } else if (action === 'downvote') {
+                confession.downvotes++;
+            }
+            
+            voted.push(id);
+            setVotedConfessions(voted);
+
+            // Re-render to disable buttons
+            renderConfessions();
+            renderTopConfession();
+        }
+
+        function handleFilterClick(e) {
+            const target = e.target.closest('.filter-btn');
+            if (!target) return;
+
+            currentFilter = target.dataset.category;
+            
+            filterButtons.forEach(btn => {
+                btn.classList.remove('bg-red-800');
+                btn.classList.add('bg-gray-700');
+            });
+            target.classList.add('bg-red-800');
+            target.classList.remove('bg-gray-700');
+
+            renderConfessions();
+        }
+        
+        function handleRandomClick() {
+            const visibleCards = document.querySelectorAll('.confession-card');
+            if(visibleCards.length === 0) return;
+
+            const randomCard = visibleCards[Math.floor(Math.random() * visibleCards.length)];
+            
+            document.querySelectorAll('.highlight').forEach(el => el.classList.remove('highlight'));
+            
+            randomCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            
+            setTimeout(() => {
+                randomCard.classList.add('highlight');
+                 setTimeout(() => randomCard.classList.remove('highlight'), 1500);
+            }, 500);
+        }
+
+        function handleNewConfession(e) {
+            e.preventDefault();
+            const text = itirafMetniInput.value.trim();
+            const category = kategoriSecim.value;
+            const author = kullaniciAdiInput.value.trim() || 'Anonim';
+
+            if (!text || !category) {
+                return;
+            }
+
+            const newConfession = {
+                id: Date.now(),
+                category: category,
+                author: author,
+                text: text,
+                upvotes: 0,
+                downvotes: 0,
+                comments: []
+            };
+
+            confessionsData.unshift(newConfession);
+            itirafMetniInput.value = '';
+            kategoriSecim.value = '';
+            kullaniciAdiInput.value = '';
+            
+            submissionMessage.classList.remove('hidden');
+            setTimeout(() => {
+                submissionMessage.classList.add('hidden');
+            }, 3000);
+
+            renderConfessions();
+            renderTopConfession();
+        }
+
+        document.addEventListener('click', e => {
+            const voteBtn = e.target.closest('.vote-btn');
+            if (voteBtn && !voteBtn.disabled) {
+                const id = parseInt(voteBtn.dataset.id);
+                const action = voteBtn.dataset.action;
+                handleVote(id, action);
+                return;
+            }
+
+            const toggleBtn = e.target.closest('.toggle-comments-btn');
+            if (toggleBtn) {
+                const id = toggleBtn.dataset.id;
+                const commentsSection = document.getElementById(`comments-${id}`);
+                if (commentsSection) {
+                    commentsSection.classList.toggle('hidden');
+                }
+                return;
+            }
+
+            const addCommentBtn = e.target.closest('.add-comment-btn');
+            if (addCommentBtn) {
+                const id = parseInt(addCommentBtn.dataset.id);
+                const commentInput = document.getElementById(`yorum-metni-${id}`);
+                const userInput = document.getElementById(`kullanici-adi-yorum-${id}`);
+                
+                const commentText = commentInput.value.trim();
+                const user = userInput.value.trim() || 'Anonim';
+                
+                if(commentText !== '') {
+                    const confession = confessionsData.find(c => c.id === id);
+                    confession.comments.push({user: user, text: commentText});
+                    commentInput.value = '';
+                    renderConfessions(); 
+                    renderTopConfession();
+                    setTimeout(() => {
+                      const commentsSection = document.getElementById(`comments-${id}`);
+                      if(commentsSection) commentsSection.classList.remove('hidden');
+                    }, 50);
+                }
+            }
+        });
+        
+        document.querySelector('.flex-wrap').addEventListener('click', handleFilterClick);
+        randomBtn.addEventListener('click', handleRandomClick);
+        newConfessionForm.addEventListener('submit', handleNewConfession);
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTopConfession();
+            renderConfessions();
+        });
+    </script>
+</body>
+</html>
